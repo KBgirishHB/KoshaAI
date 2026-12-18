@@ -1,0 +1,57 @@
+{
+  "name": "koshaai",
+  "version": "0.1.0",
+  "description": "KoshaAI: a free, open-source desktop app for chatting with local Ollama models and API-key models, with everything stored on your own machine.",
+  "main": "src/main/main.js",
+  "author": "KoshaAI contributors",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node scripts/test-main.js",
+    "smoke": "electron scripts/smoke.js",
+    "preview": "node scripts/preview-server.js",
+    "icons": "electron scripts/make-icons.js",
+    "dist": "npm run icons && electron-builder --win nsis zip --publish never",
+    "dist:mac": "npm run icons && electron-builder --mac dmg zip --publish never",
+    "dist:portable": "npm run icons && electron-builder --win portable --publish never"
+  },
+  "build": {
+    "appId": "ai.kosha.desktop",
+    "productName": "KoshaAI",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "assets/icon.png"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
