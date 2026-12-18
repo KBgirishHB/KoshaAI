@@ -15,9 +15,6 @@
   <img alt="Price: free" src="https://img.shields.io/badge/price-free%20forever-2e7d32">
 </p>
 
-> **Kosha** (कोश) is Sanskrit for "sheath" or "treasury": a protected place where something valuable is kept.
-> The logo is a K whose arms shelter a gem. The gem is your data.
-
 ## Why KoshaAI
 
 - **Free for everyone.** No paid tier, no ads, no account, no telemetry.
@@ -41,7 +38,7 @@
 
 ## Download
 
-Get the latest build from the [Releases page](https://github.com/KBgirishHB/koshaai/releases).
+Get the latest build from the [Releases page](https://github.com/KBgirishHB/KoshaAI/releases).
 
 | System | File | How to install |
 |---|---|---|
@@ -62,8 +59,8 @@ ollama pull llama3.2
 Requires [Node.js](https://nodejs.org) 20 or later.
 
 ```
-git clone https://github.com/KBgirishHB/koshaai.git
-cd koshaai
+git clone https://github.com/KBgirishHB/KoshaAI.git
+cd KoshaAI
 npm install
 npm start
 ```
