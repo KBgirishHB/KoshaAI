@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>KoshaAI</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 256 256" width="30" height="30" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#17153B"/><g transform="translate(128 128) scale(.62) translate(-130 -128)"><path fill="#fff" d="M40 32H76V224H40Z M76 128L172 32H220L124 128L220 224H172Z"/><path fill="#F5A524" d="M148 128L180 96L212 128L180 160Z"/></g></svg>
+      <span>Kosha<b>AI</b></span>
+    </div>
+    <button id="newChat" class="primary">+ New chat</button>
+    <input id="search" type="search" placeholder="Search chats" aria-label="Search chats">
+    <ul id="sessions"></ul>
+    <nav class="side-nav">
+      <button id="openModels">Models</button>
+      <button id="openMemory">Memory</button>
+      <button id="openSettings">Settings</button>
+    </nav>
+  </aside>
+
+  <main>
+    <header>
+      <input id="title" aria-label="Chat title" maxlength="80">
+      <select id="model" aria-label="Model"></select>
+      <select id="gpu" aria-label="Ollama processor" title="Where Ollama runs the model">
+        <option value="auto">Auto GPU/CPU</option>
+        <option value="gpu">GPU only</option>
+        <option value="cpu">CPU only</option>
+      </select>
+      <label class="toggle" title="Search the web for each message in this chat"><input id="web" type="checkbox"> Web</label>
+      <label class="toggle" title="Use saved memory in this chat"><input id="mem" type="checkbox"> Memory</label>
+    </header>
+    <div id="messages"></div>
+    <div id="notice" hidden></div>
+    <form id="composer">
+      <textarea id="input" rows="1" placeholder="Message KoshaAI…" title="Enter to send, Shift+Enter for a new line, /remember to save a fact"></textarea>
+      <button id="send" class="primary" type="submit">Send</button>
+    </form>
+    <footer id="status"><span id="statusLeft"></span><span id="statusRight"></span></footer>
+  </main>
+
+  <dialog id="dlgSettings">
+    <h2>Settings</h2>
+    <div class="grid">
+      <label>Theme <select id="setTheme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <label>Temperature <input id="setTemp" type="number" min="0" max="2" step="0.1"></label>
+      <label>Context length (Ollama, 0 = default) <input id="setCtx" type="number" min="0" step="1024"></label>
+      <label class="toggle"><input id="setMem" type="checkbox"> Use long-term memory</label>
+    </div>
+    <label>System prompt <textarea id="setSystem" rows="3" placeholder="Optional instructions sent with every chat"></textarea></label>
+    <h3>Providers</h3>
+    <p class="hint" id="keyHint"></p>
+    <div id="providerList"></div>
+    <p class="hint">Your data folder: <span id="dataDir"></span> <button id="openData" type="button">Open</button></p>
+    <div class="actions"><button id="cancelSettings" type="button">Cancel</button><button id="saveSettings" class="primary" type="button">Save</button></div>
+  </dialog>
+
+  <dialog id="dlgModels">
+    <h2>Models</h2>
+    <p class="hint" id="hardware"></p>
+    <h3>Running now</h3>
+    <div id="loadedList" class="list"></div>
+    <h3>Installed in Ollama</h3>
+    <div id="installedList" class="list"></div>
+    <h3>Download a model</h3>
+    <div class="row"><input id="pullName" placeholder="e.g. llama3.2, qwen2.5:7b, gemma3"><button id="pullBtn" class="primary" type="button">Pull</button></div>
+    <p class="hint" id="pullStatus"></p>
+    <div class="actions"><button id="closeModels" type="button">Close</button></div>
+  </dialog>
+
+  <dialog id="dlgMemory">
+    <h2>Memory</h2>
+    <p class="hint">Facts saved here are sent with chats that have Memory switched on. They never leave your machine unless you use an API-key model.</p>
+    <div id="memoryList" class="list"></div>
+    <div class="row"><input id="memoryText" placeholder="Add a fact to remember"><button id="memoryAdd" class="primary" type="button">Add</button></div>
+    <div class="actions"><button id="closeMemory" type="button">Close</button></div>
+  </dialog>
+
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

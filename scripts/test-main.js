@@ -1,0 +1,126 @@
+// Tests the main-process logic (storage, Ollama and OpenAI-compatible
+// streaming, Markdown rendering) in plain Node, with Electron stubbed and
+// fake local servers. Run with: npm test
+const assert = require('assert')
+const fs = require('fs')
+const http = require('http')
+const Module = require('module')
+const os = require('os')
+const path = require('path')
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'koshaai-test-'))
+const fakeElectron = {
+  app: { getPath: () => userData },
+  safeStorage: {
+    isEncryptionAvailable: () => true,
+    encryptString: s => Buffer.from(`x${s}`),
+    decryptString: b => b.toString().slice(1),
+  },
+}
+const realLoad = Module._load
+Module._load = (request, ...rest) => (request === 'electron' ? fakeElectron : realLoad(request, ...rest))
+
+const store = require('../src/main/store')
+const providers = require('../src/main/providers')
+
+const seen = {}
+const server = http.createServer((req, res) => {
+  let body = ''
+  req.on('data', c => (body += c))
+  req.on('end', () => {
+    seen[req.url] = { body: body ? JSON.parse(body) : null, auth: req.headers.authorization }
+    if (req.url === '/api/tags') {
+      return res.end(JSON.stringify({ models: [{ name: 'fake:1b', size: 5, details: { parameter_size: '1B' } }] }))
+    }
+    if (req.url === '/api/ps') {
+      return res.end(JSON.stringify({ models: [{ name: 'fake:1b', size: 100, size_vram: 40 }] }))
+    }
+    if (req.url === '/api/chat') {
+      if (seen[req.url].body.options.num_gpu === 999) {
+        res.statusCode = 500
+        return res.end(JSON.stringify({ error: 'CUDA out of memory' }))
+      }
+      res.write('{"message":{"content":"Hel')
+      res.write('lo"},"done":false}\n{"message":{"content":" there"},"done":false}\n')
+      return res.end('{"done":true,"eval_count":10,"eval_duration":2000000000}\n')
+    }
+    if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'b' }, { id: 'a' }] }))
+    if (req.url === '/v1/chat/completions') {
+      res.write('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n')
+      res.write('data: {"choices":[{"delta":{"content":" you"}}]}\n\ndata: [DONE]\n\n')
+      return res.end()
+    }
+    res.statusCode = 404
+    res.end('{}')
+  })
+})
+
+async function main() {
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${server.address().port}`
+  store.ensureDirs()
+
+  // settings and keys
+  const settings = store.getSettings()
+  assert.equal(settings.providers.ollama.enabled, true)
+  settings.providers.ollama.baseUrl = base
+  settings.providers.custom = { enabled: true, baseUrl: `${base}/v1` }
+  store.setSettings({ providers: settings.providers })
+  store.setKey('custom', 'secret-key')
+  assert.equal(store.getKey('custom'), 'secret-key')
+  assert.ok(!fs.readFileSync(path.join(userData, 'data', 'keys.json'), 'utf8').includes('secret-key'))
+  assert.equal(store.keyStatus().status.custom, true)
+
+  // sessions and memory
+  store.saveSession({ id: 's1', title: 'One', updatedAt: 1, messages: [{ role: 'user', content: 'apple' }] })
+  store.saveSession({ id: 's2', title: 'Two', updatedAt: 2, isPinned: false, messages: [] })
+  assert.deepEqual(store.listSessions().map(s => s.id), ['s2', 's1'])
+  assert.equal(store.getSession('s1').title, 'One')
+  store.deleteSession('s2')
+  assert.equal(store.listSessions().length, 1)
+  store.addMemory('likes tea')
+  store.addMemory('likes tea')
+  assert.equal(store.getMemory().length, 1)
+  assert.equal(store.removeMemory(store.getMemory()[0].id).length, 0)
+
+  // Ollama
+  assert.deepEqual(await providers.listModels('ollama'), [{ id: 'fake:1b', size: 5, detail: '1B' }])
+  assert.equal((await providers.ollamaPs())[0].gpuPercent, 40)
+  let text = ''
+  const stats = await providers.chatStream({
+    providerId: 'ollama', model: 'fake:1b', messages: [{ role: 'user', content: 'hi' }],
+    options: { gpuMode: 'cpu', temperature: 0.5, contextLength: 4096 }, onDelta: t => (text += t),
+  })
+  assert.equal(text, 'Hello there')
+  assert.equal(stats.tokensPerSecond, 5)
+  assert.deepEqual(seen['/api/chat'].body.options, { temperature: 0.5, num_ctx: 4096, num_gpu: 0 })
+  await assert.rejects(
+    providers.chatStream({ providerId: 'ollama', model: 'fake:1b', messages: [], options: { gpuMode: 'gpu' }, onDelta() {} }),
+    /CUDA out of memory/,
+  )
+
+  // OpenAI-compatible
+  assert.deepEqual(await providers.listModels('custom'), [{ id: 'a' }, { id: 'b' }])
+  assert.equal(await providers.complete({ providerId: 'custom', model: 'a', messages: [{ role: 'user', content: 'hi' }] }), 'Hi you')
+  assert.equal(seen['/v1/chat/completions'].auth, 'Bearer secret-key')
+
+  // Markdown renderer escapes HTML and renders code
+  global.window = {}
+  require('../src/renderer/markdown.js')
+  const html = global.window.renderMarkdown('# T\n<script>x</script> **b** `c`\n- one\n```js\na<b\n```')
+  assert.ok(!html.includes('<script>') && html.includes('&lt;script&gt;'))
+  assert.ok(html.includes('<strong>b</strong>') && html.includes('<code>c</code>') && html.includes('<li>one</li>'))
+  assert.ok(html.includes('<pre>') && html.includes('a&lt;b'))
+
+  console.log('All main-process tests passed.')
+}
+
+main()
+  .catch(err => {
+    console.error(err)
+    process.exitCode = 1
+  })
+  .finally(() => {
+    server.close()
+    fs.rmSync(userData, { recursive: true, force: true })
+  })
