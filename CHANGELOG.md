@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+- Auto model: picks the best installed local model for each message, with a manual mode that gives tips
+- Model library with a hardware fit label, one-click pull, and download suggestions per task
+- Compare mode: two models answer side by side
+- Text file and image attachments (attach, drop or paste)
+- Assistants and a prompt library with `/` commands
+- Edit an earlier message or branch a chat from any point
+- Folders in the sidebar and full-text search across all chats
+- Command palette (`Ctrl+K`) and keyboard shortcuts
+- Context meter, and an estimated cost for API models
+
 ## 0.1.0
 
 First release.

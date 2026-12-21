@@ -21,7 +21,9 @@ const mock = `
   }
   let settings = {
     theme: 'dark', gpuMode: 'auto', temperature: 0.7, contextLength: 0, systemPrompt: '',
-    memoryEnabled: true, lastModel: null,
+    memoryEnabled: true, lastModel: null, autoModel: false, priceIn: 0, priceOut: 0,
+    assistants: [{ id: 'a-coder', name: 'Coder', system: 'You are a senior software engineer.', temperature: 0.2 }],
+    prompts: [{ cmd: 'summarize', text: 'Summarize the following:\\n\\n{input}' }, { cmd: 'explain', text: 'Explain simply:\\n\\n{input}' }],
     providers: { ollama: { enabled: true, baseUrl: 'http://localhost:11434' }, openai: { enabled: false, baseUrl: 'https://api.openai.com/v1' } },
   }
   const handlers = {
@@ -31,7 +33,8 @@ const mock = `
     'settings:set': patch => (settings = { ...settings, ...patch }),
     'keys:set': () => true,
     'keys:status': () => ({ status: {}, isEncrypted: true }),
-    'sessions:list': () => [...sessions.values()].map(s => ({ id: s.id, title: s.title, updatedAt: s.updatedAt, isPinned: s.isPinned, preview: s.messages.map(m => m.content).join(' ') })).sort((a, b) => b.isPinned - a.isPinned || b.updatedAt - a.updatedAt),
+    'sessions:list': () => [...sessions.values()].map(s => ({ id: s.id, title: s.title, updatedAt: s.updatedAt, isPinned: s.isPinned, folder: s.folder || '', preview: s.messages.map(m => m.content).join(' ') })).sort((a, b) => b.isPinned - a.isPinned || b.updatedAt - a.updatedAt),
+    'sessions:search': q => [...sessions.values()].filter(s => (s.title + ' ' + s.messages.map(m => m.content).join(' ')).toLowerCase().includes(q.toLowerCase())).map(s => ({ id: s.id, snippet: 'match for ' + q })),
     'sessions:get': id => structuredClone(sessions.get(id) || null),
     'sessions:save': s => { sessions.set(s.id, structuredClone(s)) },
     'sessions:delete': id => { sessions.delete(id) },
@@ -39,7 +42,7 @@ const mock = `
     'memory:list': () => memory,
     'memory:add': text => (memory = [...memory, { id: 'm' + Date.now(), text }]),
     'memory:remove': id => (memory = memory.filter(m => m.id !== id)),
-    'models:list': () => [{ provider: 'ollama', label: 'Ollama (local)', models: [{ id: 'fake:1b', size: 1.2e9, detail: '1B · Q4' }, { id: 'other:7b', size: 4.7e9, detail: '7B · Q4' }] }],
+    'models:list': () => [{ provider: 'ollama', label: 'Ollama (local)', models: [{ id: 'fake:1b', size: 1.2e9, detail: '1B · Q4', capabilities: [] }, { id: 'other:7b', size: 4.7e9, detail: '7B · Q4', capabilities: [] }, { id: 'qwen2.5-coder:7b', size: 4.7e9, detail: '7B · Q4', capabilities: ['completion'] }] }],
     'ollama:ps': () => [{ name: 'fake:1b', size: 1.2e9, gpuPercent: 100 }],
     'ollama:delete': () => true,
     'ollama:pull': async name => { emit('ollama:pullProgress', { name, status: 'downloading', percent: 50 }); return true },
@@ -49,7 +52,8 @@ const mock = `
     'chat:complete': () => 'A short summary.',
     'chat:start': req => {
       const last = req.messages.at(-1).content
-      const words = ('You said: ' + last + '\\n\\nHere is **bold**, a list:\\n- one\\n- two\\n\\n\`\`\`js\\nconsole.log(1)\\n\`\`\`').split(/(?<= )/)
+      window.__requests = [...(window.__requests || []), req]
+      const words = ('[' + req.model + '] You said: ' + last + '\\n\\nHere is **bold**, a list:\\n- one\\n- two\\n\\n\`\`\`js\\nconsole.log(1)\\n\`\`\`').split(/(?<= )/)
       window.__lastRequest = req
       let i = 0
       const timer = setInterval(() => {

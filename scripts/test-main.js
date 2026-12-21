@@ -32,6 +32,9 @@ const server = http.createServer((req, res) => {
     if (req.url === '/api/tags') {
       return res.end(JSON.stringify({ models: [{ name: 'fake:1b', size: 5, details: { parameter_size: '1B' } }] }))
     }
+    if (req.url === '/api/show') {
+      return res.end(JSON.stringify({ capabilities: ['completion', 'vision'], model_info: { 'fake.context_length': 8192 } }))
+    }
     if (req.url === '/api/ps') {
       return res.end(JSON.stringify({ models: [{ name: 'fake:1b', size: 100, size_vram: 40 }] }))
     }
@@ -78,13 +81,50 @@ async function main() {
   assert.equal(store.getSession('s1').title, 'One')
   store.deleteSession('s2')
   assert.equal(store.listSessions().length, 1)
+  assert.deepEqual(store.searchSessions('APPLE').map(h => h.id), ['s1'])
+  assert.equal(store.searchSessions('pear').length, 0)
+  assert.ok(store.getSettings().prompts.some(p => p.cmd === 'summarize'))
+
+  // model advisor: task detection, auto-pick and pull suggestions
+  const A = require('../src/renderer/advisor.js').KoshaAdvisor
+  assert.equal(A.classifyTask('fix this python bug'), 'code')
+  assert.equal(A.classifyTask('hello', true), 'vision')
+  assert.equal(A.classifyTask('solve 3x + 4 = 19 step by step'), 'reasoning')
+  assert.equal(A.classifyTask('draft an email to my manager about leave next week please'), 'writing')
+  assert.equal(A.classifyTask('hi there'), 'quick')
+  const hw = { vramMb: 8192, ramGb: 16 }
+  const installed = [
+    { id: 'llama3.2:3b', size: 2.0e9, detail: '3.2B' },
+    { id: 'qwen2.5-coder:7b', size: 4.7e9, detail: '7.6B' },
+    { id: 'llama3.1:8b', size: 4.9e9, detail: '8.0B' },
+    { id: 'gemma3:27b', size: 17e9, detail: '27B' },
+    { id: 'nomic-embed-text', size: 2.7e8, detail: '137M' },
+  ]
+  assert.equal(A.pick('code', installed, hw).model.id, 'qwen2.5-coder:7b')
+  assert.equal(A.pick('quick', installed, hw).model.id, 'llama3.2:3b')
+  assert.equal(A.pick('writing', installed, hw).model.id, 'llama3.1:8b') // the 27B model does not fit the GPU
+  assert.equal(A.pick('vision', installed, hw).model.id, 'gemma3:27b') // the only one that reads images
+  assert.equal(A.pick('vision', installed.slice(0, 3), hw), null)
+  assert.equal(A.pick('reasoning', installed, hw).isSpecialist, false)
+  assert.equal(A.fit(17e9, hw), 'mixed')
+  assert.equal(A.fit(40e9, hw), 'no')
+  assert.equal(A.suggest('code', ['qwen2.5-coder:7b'], hw).fit, 'gpu')
+  assert.equal(A.suggest('vision', [], hw).name, 'llava:7b') // the largest vision model that fits 8 GB
+  assert.ok(A.recommend('', [], hw).every(c => c.fitLabel !== undefined))
   store.addMemory('likes tea')
   store.addMemory('likes tea')
   assert.equal(store.getMemory().length, 1)
   assert.equal(store.removeMemory(store.getMemory()[0].id).length, 0)
 
   // Ollama
-  assert.deepEqual(await providers.listModels('ollama'), [{ id: 'fake:1b', size: 5, detail: '1B' }])
+  assert.deepEqual(await providers.listModels('ollama'), [
+    { id: 'fake:1b', size: 5, detail: '1B', capabilities: ['completion', 'vision'], contextLength: 8192 },
+  ])
+  await providers.chatStream({
+    providerId: 'ollama', model: 'fake:1b', onDelta() {},
+    messages: [{ role: 'user', content: 'look', images: ['data:image/png;base64,QUJD'] }],
+  })
+  assert.deepEqual(seen['/api/chat'].body.messages, [{ role: 'user', content: 'look', images: ['QUJD'] }])
   assert.equal((await providers.ollamaPs())[0].gpuPercent, 40)
   let text = ''
   const stats = await providers.chatStream({

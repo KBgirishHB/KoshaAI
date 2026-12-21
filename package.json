@@ -1,6 +1,6 @@
 {
   "name": "koshaai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "KoshaAI: a free, open-source desktop app for chatting with local Ollama models and API-key models, with everything stored on your own machine.",
   "main": "src/main/main.js",
   "author": "KoshaAI contributors",

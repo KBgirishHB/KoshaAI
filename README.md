@@ -28,8 +28,17 @@
 | Local models | Detects Ollama, lists your pulled models, and lets you download or delete models inside the app |
 | API-key models | OpenAI, Anthropic, Google Gemini, Groq, Mistral, OpenRouter, DeepSeek, and any OpenAI-compatible server (LM Studio, llama.cpp, vLLM) |
 | Model switching | Change model in the middle of a chat; the history carries over |
+| Auto model | Switch on **Auto** and KoshaAI picks the best installed local model for each message (coding, reasoning, images, writing, quick answers) based on the task and your hardware. In manual mode it tips you when another installed model suits better |
+| Model library | Browse popular models by task with a fit label for your machine (runs well, slower, too big) and pull them in one click. KoshaAI also suggests a model to download when none of yours suits the task |
+| Compare mode | Answer one message with two models side by side, then keep the answer you prefer |
+| Attachments | Attach, drop or paste text files and images; images go to vision models |
+| Assistants | Saved roles with their own instructions, temperature and optional model |
+| Prompt library | Type `/` for reusable prompts such as `/summarize`, `/explain`, `/translate`; add your own |
+| Edit and branch | Edit an earlier message or branch from any point; the original chat is kept |
+| Command palette | `Ctrl+K` to jump to any chat, model, assistant, prompt or action; keyboard shortcuts for common actions |
+| Context and cost meter | Shows how full the context window is, and an estimated cost for API models when you enter prices |
 | GPU / CPU | Auto, GPU-only or CPU-only. In Auto, a model that fails to load on the GPU is retried on the CPU. The status bar shows the GPU/CPU split and tokens per second |
-| Sessions | Unlimited chats saved locally, with search, pin, rename, delete and Markdown export |
+| Sessions | Unlimited chats saved locally, with folders, pins, full-text search across all chats, rename, delete and Markdown export |
 | Session memory | Long chats are summarized in the background so they stay within the model's context |
 | Long-term memory | Save facts with `/remember ...` or the Memory panel; view and forget them at any time; switch memory off per chat |
 | Internet | Per-chat Web toggle: searches DuckDuckGo (no key needed), reads the top pages, and lists the sources under the reply |
@@ -104,9 +113,7 @@ Nothing is sent anywhere except to the model provider you choose and, when the W
 
 ## Roadmap
 
-- Attach files and images; chat with a folder of documents
-- Compare two models side by side
-- Saved assistants (system prompt + model + settings)
+- PDF and Office attachments; chat with a folder of documents
 - MCP tool support and a local OpenAI-compatible API server
 - Voice input and read-aloud
 - Linux build, and code-signed Windows and macOS builds
