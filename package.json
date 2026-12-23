@@ -38,6 +38,9 @@
       "allowToChangeInstallationDirectory": true
     },
     "mac": {
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "KoshaAI uses the microphone to record your spoken answers in Interview mode."
+      },
       "target": [
         "dmg"
       ],

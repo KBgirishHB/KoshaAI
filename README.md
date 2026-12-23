@@ -30,6 +30,7 @@
 | Model switching | Change model in the middle of a chat; the history carries over |
 | Auto model | Switch on **Auto** and KoshaAI picks the best installed local model for each message (coding, reasoning, images, writing, quick answers) based on the task and your hardware. In manual mode it tips you when another installed model suits better |
 | Model library | Browse popular models by task with a fit label for your machine (runs well, slower, too big) and pull them in one click. KoshaAI also suggests a model to download when none of yours suits the task |
+| Interview mode | A separate tab that reads a job description and your resume, asks questions for your level (L1 to CEO) and chosen topics, takes spoken or typed answers, then scores each answer, corrects it and shows stronger versions. Ends with a report you can export. The mic needs a speech-to-text provider (OpenAI, Groq or a local Whisper server); system dictation works without one |
 | Compare mode | Answer one message with two models side by side, then keep the answer you prefer |
 | Attachments | Attach, drop or paste text files and images; images go to vision models |
 | Assistants | Saved roles with their own instructions, temperature and optional model |

@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Interview mode: questions tailored to a job description, resume, topics and level; spoken or typed answers; coaching and a stronger answer after each question; a final report
 - Auto model: picks the best installed local model for each message, with a manual mode that gives tips
 - Model library with a hardware fit label, one-click pull, and download suggestions per task
 - Compare mode: two models answer side by side
