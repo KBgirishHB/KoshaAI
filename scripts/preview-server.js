@@ -16,9 +16,10 @@ const mock = `
   const sessions = new Map()
   let memory = []
   const presets = {
-    ollama: { label: 'Ollama (local)', needsKey: false },
-    openai: { label: 'OpenAI', needsKey: true },
+    ollama: { label: 'Ollama (local)', kind: 'ollama', needsKey: false },
+    openai: { label: 'OpenAI', kind: 'openai', needsKey: true },
   }
+  let interview = null
   let settings = {
     theme: 'dark', gpuMode: 'auto', temperature: 0.7, contextLength: 0, systemPrompt: '',
     memoryEnabled: true, lastModel: null, autoModel: false, priceIn: 0, priceOut: 0,
@@ -49,11 +50,21 @@ const mock = `
     'hardware:info': () => ({ cpu: 'Preview CPU', cores: 8, ramGb: 16, gpus: [{ name: 'Preview GPU', vramMb: 8192 }] }),
     'web:search': q => [{ title: 'Example result', url: 'https://example.com/', snippet: 'About ' + q }],
     'web:read': () => 'Example page text.',
-    'chat:complete': () => 'A short summary.',
+    'chat:complete': req => {
+      window.__completes = [...(window.__completes || []), req]
+      const ask = req.messages.at(-1).content
+      if (ask.includes('JSON array')) return 'Here you go: ' + JSON.stringify([{ question: 'Tell me about a project on your resume?', topic: 'resume', type: 'resume' }, { question: 'How would you design a rate limiter?', topic: 'system design', type: 'technical' }])
+      if (ask.includes('finished a practice interview')) return '### Readiness\\nNearly ready.\\n### What to study next\\n- Rate limiting'
+      return 'A short summary.'
+    },
+    'stt:transcribe': () => 'spoken words',
+    'interview:get': () => interview,
+    'interview:save': iv => { interview = structuredClone(iv) },
+    'interview:export': md => { window.__exported = md; return true },
     'chat:start': req => {
       const last = req.messages.at(-1).content
       window.__requests = [...(window.__requests || []), req]
-      const words = ('[' + req.model + '] You said: ' + last + '\\n\\nHere is **bold**, a list:\\n- one\\n- two\\n\\n\`\`\`js\\nconsole.log(1)\\n\`\`\`').split(/(?<= )/)
+      const words = last.includes('Coach the candidate') ? ['**Score: ', '7/10**\\n\\n', '### What worked\\n', 'Clear structure.\\n\\n', '### A stronger answer\\n', 'I led the project.'] : ('[' + req.model + '] You said: ' + last + '\\n\\nHere is **bold**, a list:\\n- one\\n- two\\n\\n\`\`\`js\\nconsole.log(1)\\n\`\`\`').split(/(?<= )/)
       window.__lastRequest = req
       let i = 0
       const timer = setInterval(() => {

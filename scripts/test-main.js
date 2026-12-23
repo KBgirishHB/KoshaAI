@@ -28,7 +28,8 @@ const server = http.createServer((req, res) => {
   let body = ''
   req.on('data', c => (body += c))
   req.on('end', () => {
-    seen[req.url] = { body: body ? JSON.parse(body) : null, auth: req.headers.authorization }
+    const isJson = /json/.test(req.headers['content-type'] || '')
+    seen[req.url] = { body: body && isJson ? JSON.parse(body) : null, auth: req.headers.authorization }
     if (req.url === '/api/tags') {
       return res.end(JSON.stringify({ models: [{ name: 'fake:1b', size: 5, details: { parameter_size: '1B' } }] }))
     }
@@ -46,6 +47,10 @@ const server = http.createServer((req, res) => {
       res.write('{"message":{"content":"Hel')
       res.write('lo"},"done":false}\n{"message":{"content":" there"},"done":false}\n')
       return res.end('{"done":true,"eval_count":10,"eval_duration":2000000000}\n')
+    }
+    if (req.url === '/v1/audio/transcriptions') {
+      seen[req.url] = { isForm: /multipart\/form-data/.test(req.headers['content-type']), hasModel: body.includes('whisper-1'), auth: req.headers.authorization }
+      return res.end(JSON.stringify({ text: ' hello from the mic ' }))
     }
     if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'b' }, { id: 'a' }] }))
     if (req.url === '/v1/chat/completions') {
@@ -143,6 +148,33 @@ async function main() {
   assert.deepEqual(await providers.listModels('custom'), [{ id: 'a' }, { id: 'b' }])
   assert.equal(await providers.complete({ providerId: 'custom', model: 'a', messages: [{ role: 'user', content: 'hi' }] }), 'Hi you')
   assert.equal(seen['/v1/chat/completions'].auth, 'Bearer secret-key')
+
+  // speech-to-text and interview storage
+  assert.equal(await providers.transcribe({ providerId: 'custom', model: 'whisper-1', bytes: new Uint8Array([1, 2, 3]), mime: 'audio/webm' }), 'hello from the mic')
+  assert.deepEqual(seen['/v1/audio/transcriptions'], { isForm: true, hasModel: true, auth: 'Bearer secret-key' })
+  await assert.rejects(providers.transcribe({ providerId: 'ollama', bytes: new Uint8Array(1) }), /OpenAI-compatible/)
+  assert.equal(store.getInterview(), null)
+  store.saveInterview({ id: 'i1', questions: [{ question: 'Q?' }] })
+  assert.equal(store.getInterview().id, 'i1')
+
+  // interview helpers: question parsing, scoring and the report
+  const iv = require('../src/renderer/interview.js')
+  const setup = { jd: 'Build APIs', resume: 'Five years of Node', topics: 'APIs', level: 'L3 (senior)', count: 3 }
+  assert.ok(iv.ivQuestionPrompt(setup).includes('exactly 3 interview questions'))
+  assert.deepEqual(
+    iv.ivParseQuestions('<think>hmm</think>Sure:\n```json\n[{"question":"Why APIs?","topic":"APIs","type":"technical"},"What is REST?"]\n```', 5).map(q => q.question),
+    ['Why APIs?', 'What is REST?'],
+  )
+  assert.deepEqual(
+    iv.ivParseQuestions('Here are your questions:\n1. How do you version an API?\n2) What would you do if latency doubled?\n- short?', 2).map(q => q.question),
+    ['How do you version an API?', 'What would you do if latency doubled?'],
+  )
+  assert.equal(iv.ivParseScore('**Score: 7.5/10**'), 7.5)
+  assert.equal(iv.ivParseScore('Score: **8 out of 10**'), 8)
+  assert.equal(iv.ivParseScore('no number here'), null)
+  assert.ok(iv.ivFeedbackPrompt(setup, { question: 'Q?', answer: '' }).includes('they skipped it'))
+  const report = iv.ivReportMarkdown({ setup, summary: 'Ready.', questions: [{ question: 'Q?', answer: 'A', feedback: 'Good', score: 6 }, { question: 'R?' }] })
+  assert.ok(report.includes('Average score: 6.0/10') && report.includes('(skipped)'))
 
   // Markdown renderer escapes HTML and renders code
   global.window = {}
