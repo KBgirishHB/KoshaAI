@@ -3,11 +3,12 @@ const { contextBridge, ipcRenderer } = require('electron')
 const CHANNELS = [
   'app:info', 'app:openDataDir',
   'settings:get', 'settings:set', 'keys:set', 'keys:status',
-  'sessions:list', 'sessions:get', 'sessions:save', 'sessions:delete', 'sessions:export',
+  'sessions:list', 'sessions:search', 'sessions:get', 'sessions:save', 'sessions:delete', 'sessions:export',
   'memory:list', 'memory:add', 'memory:remove',
   'models:list', 'ollama:ps', 'ollama:delete', 'ollama:pull',
   'hardware:info', 'web:search', 'web:read',
   'chat:complete', 'chat:start', 'chat:stop',
+  'stt:transcribe', 'interview:get', 'interview:save', 'interview:export',
 ]
 const EVENTS = ['chat:event', 'ollama:pullProgress']
 

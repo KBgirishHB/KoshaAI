@@ -70,6 +70,7 @@ function registerIpc() {
   handle('keys:status', () => store.keyStatus())
 
   handle('sessions:list', () => store.listSessions())
+  handle('sessions:search', query => store.searchSessions(query))
   handle('sessions:get', id => store.getSession(id))
   handle('sessions:save', session => store.saveSession(session))
   handle('sessions:delete', id => store.deleteSession(id))
@@ -123,7 +124,24 @@ function registerIpc() {
   handle('web:search', query => web.search(query))
   handle('web:read', url => web.readPage(url))
 
-  handle('chat:complete', request => providers.complete({ ...request, signal: AbortSignal.timeout(120000) }))
+  handle('chat:complete', request => providers.complete({ ...request, signal: AbortSignal.timeout(300000) }))
+
+  handle('stt:transcribe', ({ bytes, mime }) => {
+    const { sttProvider, sttModel } = store.getSettings()
+    if (!sttProvider) throw new Error('Choose a speech-to-text provider in Settings first.')
+    return providers.transcribe({ providerId: sttProvider, model: sttModel, bytes, mime })
+  })
+  handle('interview:get', () => store.getInterview())
+  handle('interview:save', interview => store.saveInterview(interview))
+  handle('interview:export', async markdown => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      defaultPath: 'interview-practice.md',
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    })
+    if (canceled || !filePath) return false
+    fs.writeFileSync(filePath, String(markdown), 'utf8')
+    return true
+  })
 
   // Streaming chat: resolves at once; the reply arrives as chat:event messages.
   handle('chat:start', request => {

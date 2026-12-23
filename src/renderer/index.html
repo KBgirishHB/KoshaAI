@@ -12,11 +12,17 @@
       <svg viewBox="0 0 256 256" width="30" height="30" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#17153B"/><g transform="translate(128 128) scale(.62) translate(-130 -128)"><path fill="#fff" d="M40 32H76V224H40Z M76 128L172 32H220L124 128L220 224H172Z"/><path fill="#F5A524" d="M148 128L180 96L212 128L180 160Z"/></g></svg>
       <span>Kosha<b>AI</b></span>
     </div>
-    <button id="newChat" class="primary">+ New chat</button>
-    <input id="search" type="search" placeholder="Search chats" aria-label="Search chats">
+    <div class="tabs" role="tablist">
+      <button id="tabChat" class="on" type="button">Chat</button>
+      <button id="tabInterview" type="button" title="Practise for a job interview">Interview</button>
+    </div>
+    <button id="newChat" class="primary" title="New chat (Ctrl+N)">+ New chat</button>
+    <input id="search" type="search" placeholder="Search all chats" aria-label="Search all chats">
     <ul id="sessions"></ul>
+    <button id="openPalette" title="Command palette (Ctrl+K)">Commands <kbd>Ctrl K</kbd></button>
     <nav class="side-nav">
       <button id="openModels">Models</button>
+      <button id="openLibrary">Library</button>
       <button id="openMemory">Memory</button>
       <button id="openSettings">Settings</button>
     </nav>
@@ -25,7 +31,10 @@
   <main>
     <header>
       <input id="title" aria-label="Chat title" maxlength="80">
+      <select id="assistant" aria-label="Assistant" title="Assistant: a saved role for this chat"></select>
       <select id="model" aria-label="Model"></select>
+      <label class="toggle" title="Pick the best installed local model for each message"><input id="auto" type="checkbox"> Auto</label>
+      <select id="compare" aria-label="Compare with a second model" title="Answer each message with a second model, side by side"></select>
       <select id="gpu" aria-label="Ollama processor" title="Where Ollama runs the model">
         <option value="auto">Auto GPU/CPU</option>
         <option value="gpu">GPU only</option>
@@ -36,12 +45,72 @@
     </header>
     <div id="messages"></div>
     <div id="notice" hidden></div>
+    <div id="chips" hidden></div>
     <form id="composer">
-      <textarea id="input" rows="1" placeholder="Message KoshaAI…" title="Enter to send, Shift+Enter for a new line, /remember to save a fact"></textarea>
+      <div id="slash" hidden></div>
+      <button id="attach" type="button" title="Attach text files or images (you can also drop or paste them)" aria-label="Attach files">+</button>
+      <input id="file" type="file" multiple hidden>
+      <textarea id="input" rows="1" placeholder="Message KoshaAI…  Type / for prompts" title="Enter to send, Shift+Enter for a new line, / for prompts"></textarea>
       <button id="send" class="primary" type="submit">Send</button>
     </form>
-    <footer id="status"><span id="statusLeft"></span><span id="statusRight"></span></footer>
+    <footer id="status"><span id="statusLeft"></span><span id="meter"></span><span id="statusRight"></span></footer>
   </main>
+
+  <section id="interview" hidden>
+    <header>
+      <b class="grow">Interview practice</b>
+      <select id="ivModel" aria-label="Model that runs the interview" title="Model that runs the interview"></select>
+    </header>
+    <div id="ivBody">
+      <div id="ivSetup" class="iv">
+        <h2>Prepare for your interview</h2>
+        <p class="hint">Paste the job description and your resume. KoshaAI reads both, asks questions the way an interviewer for that role would, and coaches you after every answer. Everything stays on this machine when you use a local model.</p>
+        <label>Role and responsibilities (paste the job description) <textarea id="ivJd" rows="7" placeholder="Paste the role, responsibilities and requirements here"></textarea></label>
+        <label>Your resume (paste the text) <textarea id="ivCv" rows="7" placeholder="Paste your resume here"></textarea></label>
+        <label>Topics you want to practise <input id="ivTopics" placeholder="e.g. system design, Kubernetes, stakeholder management, leadership"></label>
+        <div class="grid">
+          <label>Level <select id="ivLevel"></select></label>
+          <label>Number of questions <select id="ivCount"><option>5</option><option selected>8</option><option>10</option><option>15</option></select></label>
+        </div>
+        <div class="actions">
+          <span id="ivStartState" class="hint grow"></span>
+          <button id="ivContinue" type="button" hidden>Continue last interview</button>
+          <button id="ivStart" class="primary" type="button">Start interview</button>
+        </div>
+      </div>
+
+      <div id="ivRun" class="iv" hidden>
+        <div class="ivTop"><span id="ivProgress" class="hint grow"></span><button id="ivEnd" type="button">End and see report</button></div>
+        <div class="ivTrack"><div id="ivBar"></div></div>
+        <h2 id="ivQuestion"></h2>
+        <button id="ivSpeak" type="button" title="Hear the question">Read the question aloud</button>
+        <textarea id="ivAnswer" rows="7" placeholder="Speak with the mic or type your answer, then choose Done" aria-label="Your answer"></textarea>
+        <div class="actions">
+          <button id="ivMic" type="button" title="Record your answer and turn it into text">Start mic</button>
+          <span id="ivMicState" class="hint grow"></span>
+          <button id="ivSkip" type="button" title="Skip and see how to answer">Skip</button>
+          <button id="ivDone" class="primary" type="button">Done</button>
+        </div>
+        <div id="ivFeedbackWrap" class="msg" hidden><div class="who"><span>Coach</span></div><div id="ivFeedback" class="body"></div></div>
+        <div id="ivAfter" class="actions" hidden>
+          <button id="ivRetry" type="button">Try this question again</button>
+          <button id="ivNext" class="primary" type="button">Next question</button>
+        </div>
+      </div>
+
+      <div id="ivReport" class="iv" hidden>
+        <h2>Your interview report</h2>
+        <p id="ivScore"></p>
+        <div class="msg"><div id="ivSummary" class="body"></div></div>
+        <h3>Question by question</h3>
+        <div id="ivReview" class="msg"></div>
+        <div class="actions">
+          <button id="ivExport" type="button">Export report as Markdown</button>
+          <button id="ivNew" class="primary" type="button">New interview</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <dialog id="dlgSettings">
     <h2>Settings</h2>
@@ -50,7 +119,12 @@
       <label>Temperature <input id="setTemp" type="number" min="0" max="2" step="0.1"></label>
       <label>Context length (Ollama, 0 = default) <input id="setCtx" type="number" min="0" step="1024"></label>
       <label class="toggle"><input id="setMem" type="checkbox"> Use long-term memory</label>
+      <label>API price per million input tokens (0 = hide cost) <input id="setPriceIn" type="number" min="0" step="0.01"></label>
+      <label>API price per million output tokens <input id="setPriceOut" type="number" min="0" step="0.01"></label>
+      <label>Speech-to-text for the Interview mic <select id="setStt"></select></label>
+      <label>Speech-to-text model <input id="setSttModel" placeholder="whisper-1"></label>
     </div>
+    <p class="hint">Speech-to-text sends your recording to the provider you choose: OpenAI (whisper-1), Groq (whisper-large-v3-turbo), or a local Whisper server added as Custom. Without one, use your system's dictation in the answer box.</p>
     <label>System prompt <textarea id="setSystem" rows="3" placeholder="Optional instructions sent with every chat"></textarea></label>
     <h3>Providers</h3>
     <p class="hint" id="keyHint"></p>
@@ -66,10 +140,36 @@
     <div id="loadedList" class="list"></div>
     <h3>Installed in Ollama</h3>
     <div id="installedList" class="list"></div>
-    <h3>Download a model</h3>
+    <h3>Model library</h3>
+    <div class="row"><select id="libTask" aria-label="Show models for a task"></select></div>
+    <p class="hint">Fit is estimated from the download size and this machine's memory. Sizes are approximate.</p>
+    <div id="libraryList" class="list"></div>
+    <h3>Download any other model</h3>
     <div class="row"><input id="pullName" placeholder="e.g. llama3.2, qwen2.5:7b, gemma3"><button id="pullBtn" class="primary" type="button">Pull</button></div>
     <p class="hint" id="pullStatus"></p>
     <div class="actions"><button id="closeModels" type="button">Close</button></div>
+  </dialog>
+
+  <dialog id="dlgLibrary">
+    <h2>Library</h2>
+    <h3>Assistants</h3>
+    <p class="hint">An assistant is a saved role: its instructions, and optionally a model and temperature. Pick one at the top of a chat.</p>
+    <div id="assistantList" class="list"></div>
+    <div class="grid">
+      <label>Name <input id="asName" maxlength="40"></label>
+      <label>Model <select id="asModel"></select></label>
+    </div>
+    <label>Instructions <textarea id="asSystem" rows="3"></textarea></label>
+    <div class="grid">
+      <label>Temperature (blank = default) <input id="asTemp" type="number" min="0" max="2" step="0.1"></label>
+      <div class="actions"><button id="asNew" type="button">Clear</button><button id="asSave" class="primary" type="button">Save assistant</button></div>
+    </div>
+    <h3>Prompts</h3>
+    <p class="hint">Type / in the message box to use one. {input} is replaced by what you type after the command.</p>
+    <div id="promptList" class="list"></div>
+    <label>Command <input id="prCmd" maxlength="24" placeholder="e.g. summarize"></label>
+    <label>Prompt text <textarea id="prText" rows="3" placeholder="Summarize the following:&#10;&#10;{input}"></textarea></label>
+    <div class="actions"><button id="prSave" class="primary" type="button">Save prompt</button><button id="closeLibrary" type="button">Close</button></div>
   </dialog>
 
   <dialog id="dlgMemory">
@@ -80,7 +180,22 @@
     <div class="actions"><button id="closeMemory" type="button">Close</button></div>
   </dialog>
 
+  <dialog id="dlgFolder">
+    <h2>Move to folder</h2>
+    <input id="folderName" list="folderOptions" maxlength="40" placeholder="Folder name (leave empty for no folder)" aria-label="Folder name">
+    <datalist id="folderOptions"></datalist>
+    <div class="actions"><button id="folderCancel" type="button">Cancel</button><button id="folderSave" class="primary" type="button">Save</button></div>
+  </dialog>
+
+  <dialog id="dlgPalette">
+    <input id="paletteInput" placeholder="Search commands, chats, models, assistants and prompts…" aria-label="Command palette">
+    <div id="paletteList"></div>
+    <p class="hint">Ctrl+K palette · Ctrl+N new chat · Ctrl+, settings · Ctrl+Shift+F search chats · Esc stop a reply</p>
+  </dialog>
+
   <script src="markdown.js"></script>
+  <script src="advisor.js"></script>
   <script src="app.js"></script>
+  <script src="interview.js"></script>
 </body>
 </html>

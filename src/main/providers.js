@@ -52,17 +52,77 @@ async function* lines(res) {
   if (buffer.trim()) yield buffer.trim()
 }
 
+// What Ollama says a model can do (vision, thinking, tools) and its context
+// window. Older Ollama versions do not report this, so failures give empty values.
+const showCache = new Map()
+async function ollamaShow(cfg, name, digest) {
+  const cacheKey = `${cfg.baseUrl}|${name}|${digest || ''}`
+  if (showCache.has(cacheKey)) return showCache.get(cacheKey)
+  const out = { capabilities: [], contextLength: 0 }
+  try {
+    const res = await fetch(`${cfg.baseUrl}/api/show`, {
+      method: 'POST',
+      headers: headers(cfg),
+      signal: AbortSignal.timeout(4000),
+      body: JSON.stringify({ model: name }),
+    })
+    if (res.ok) {
+      const j = await res.json()
+      if (Array.isArray(j.capabilities)) out.capabilities = j.capabilities
+      for (const [k, v] of Object.entries(j.model_info || {})) {
+        if (k.endsWith('.context_length') && Number(v) > 0) out.contextLength = Number(v)
+      }
+      showCache.set(cacheKey, out)
+    }
+  } catch {}
+  return out
+}
+
+// Chat messages may carry images as data URLs in `images`. Each kind of
+// provider wants them in a different shape.
+const splitDataUrl = url => {
+  const m = /^data:([^;,]+);base64,(.*)$/s.exec(url || '')
+  return m ? { mime: m[1], data: m[2] } : null
+}
+
+function shapeMessages(kind, messages) {
+  return messages.map(m => {
+    const images = (m.images || []).map(splitDataUrl).filter(Boolean)
+    if (!images.length) return { role: m.role, content: m.content }
+    if (kind === 'ollama') return { role: m.role, content: m.content, images: images.map(i => i.data) }
+    if (kind === 'anthropic') {
+      return {
+        role: m.role,
+        content: [
+          ...images.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } })),
+          { type: 'text', text: m.content || 'Describe the image.' },
+        ],
+      }
+    }
+    return {
+      role: m.role,
+      content: [
+        { type: 'text', text: m.content || 'Describe the image.' },
+        ...images.map(i => ({ type: 'image_url', image_url: { url: `data:${i.mime};base64,${i.data}` } })),
+      ],
+    }
+  })
+}
+
 async function listModels(providerId) {
   const cfg = config(providerId)
   if (cfg.kind === 'ollama') {
     const res = await fetch(`${cfg.baseUrl}/api/tags`, { signal: AbortSignal.timeout(8000) })
     if (!res.ok) throw new Error(await failText(res))
     const data = await res.json()
-    return (data.models || []).map(m => ({
-      id: m.name,
-      size: m.size,
-      detail: [m.details?.parameter_size, m.details?.quantization_level].filter(Boolean).join(' · '),
-    }))
+    return Promise.all(
+      (data.models || []).map(async m => ({
+        id: m.name,
+        size: m.size,
+        detail: [m.details?.parameter_size, m.details?.quantization_level].filter(Boolean).join(' · '),
+        ...(await ollamaShow(cfg, m.name, m.digest)),
+      })),
+    )
   }
   const res = await fetch(`${cfg.baseUrl}/models`, { headers: headers(cfg), signal: AbortSignal.timeout(15000) })
   if (!res.ok) throw new Error(await failText(res))
@@ -81,8 +141,9 @@ function ollamaOptions(options) {
 
 // Streams one chat reply. Calls onDelta(text) for each piece and resolves
 // with stats when the reply is complete.
-async function chatStream({ providerId, model, messages, options = {}, signal, onDelta }) {
+async function chatStream({ providerId, model, messages: rawMessages, options = {}, signal, onDelta }) {
   const cfg = config(providerId)
+  const messages = shapeMessages(cfg.kind, rawMessages)
 
   if (cfg.kind === 'ollama') {
     const res = await fetch(`${cfg.baseUrl}/api/chat`, {
@@ -100,6 +161,7 @@ async function chatStream({ providerId, model, messages, options = {}, signal, o
       if (j.done) {
         stats = {
           tokens: j.eval_count,
+          promptTokens: j.prompt_eval_count,
           tokensPerSecond: j.eval_duration ? j.eval_count / (j.eval_duration / 1e9) : undefined,
         }
       }
@@ -166,6 +228,24 @@ async function complete(request) {
   return text
 }
 
+// Turns a recorded answer into text with an OpenAI-compatible
+// /audio/transcriptions endpoint (OpenAI, Groq, or a local Whisper server).
+async function transcribe({ providerId, model, bytes, mime }) {
+  const cfg = config(providerId)
+  if (cfg.kind !== 'openai') throw new Error('Speech-to-text needs an OpenAI-compatible provider.')
+  const form = new FormData()
+  form.append('file', new Blob([bytes], { type: mime || 'audio/webm' }), 'answer.webm')
+  form.append('model', model || 'whisper-1')
+  const res = await fetch(`${cfg.baseUrl}/audio/transcriptions`, {
+    method: 'POST',
+    headers: cfg.key ? { Authorization: `Bearer ${cfg.key}` } : {},
+    body: form,
+    signal: AbortSignal.timeout(120000),
+  })
+  if (!res.ok) throw new Error(await failText(res))
+  return String((await res.json()).text || '').trim()
+}
+
 // --- Ollama model management ---
 
 async function ollamaPs() {
@@ -209,4 +289,4 @@ async function ollamaDelete(name) {
   if (!res.ok) throw new Error(await failText(res))
 }
 
-module.exports = { listModels, chatStream, complete, ollamaPs, ollamaPull, ollamaDelete }
+module.exports = { listModels, chatStream, complete, transcribe, ollamaPs, ollamaPull, ollamaDelete }

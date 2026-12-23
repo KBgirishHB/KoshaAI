@@ -33,6 +33,10 @@ async function gpus() {
       .filter(Boolean)
       .map(name => ({ name }))
   }
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
+    // Apple Silicon shares system memory with the GPU; about two thirds is usable for a model.
+    return [{ name: 'Apple Silicon GPU (shared memory)', vramMb: Math.round((os.totalmem() / 1024 ** 2) * 0.66) }]
+  }
   return []
 }
 

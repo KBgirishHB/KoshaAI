@@ -52,6 +52,25 @@ function defaultSettings() {
     systemPrompt: '',
     memoryEnabled: true,
     lastModel: null,
+    autoModel: false, // pick the best installed local model for each message
+    priceIn: 0, // API price per million input tokens, 0 = do not show cost
+    priceOut: 0,
+    sttProvider: '', // provider used to turn mic recordings into text, '' = off
+    sttModel: 'whisper-1',
+    assistants: [
+      { id: 'a-coder', name: 'Coder', system: 'You are a senior software engineer. Give working code first, then a short explanation. Point out bugs and edge cases.', temperature: 0.2 },
+      { id: 'a-writer', name: 'Writer', system: 'You are an editor. Write clearly and concisely in plain language. Keep the author\'s meaning and voice.', temperature: 0.8 },
+      { id: 'a-tutor', name: 'Tutor', system: 'You are a patient tutor. Explain step by step with simple examples, and check understanding with one short question at the end.', temperature: 0.5 },
+      { id: 'a-translator', name: 'Translator', system: 'You are a translator. Translate the user\'s text faithfully and naturally. If no target language is given, translate into English. Reply with the translation only.', temperature: 0.2 },
+    ],
+    prompts: [
+      { cmd: 'summarize', text: 'Summarize the following in a few short bullet points:\n\n{input}' },
+      { cmd: 'explain', text: 'Explain the following in simple terms, with one example:\n\n{input}' },
+      { cmd: 'translate', text: 'Translate the following into English. Reply with the translation only:\n\n{input}' },
+      { cmd: 'fix', text: 'Fix the grammar and spelling of the following. Reply with the corrected text only:\n\n{input}' },
+      { cmd: 'improve', text: 'Rewrite the following so it is clearer and more concise, keeping the meaning:\n\n{input}' },
+      { cmd: 'review', text: 'Review the following code. List bugs first, then improvements:\n\n{input}' },
+    ],
     providers,
   }
 }
@@ -122,10 +141,36 @@ function listSessions() {
       title: s.title,
       updatedAt: s.updatedAt,
       isPinned: Boolean(s.isPinned),
-      preview: (s.messages || []).map(m => m.content).join(' ').slice(0, 4000),
+      folder: s.folder || '',
+      preview: (s.messages || []).map(m => m.content).join(' ').slice(0, 300),
     })
   }
   return list.sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || b.updatedAt - a.updatedAt)
+}
+
+// Full-text search over every saved chat. Returns the ids that match, each
+// with a short piece of the text around the first match.
+function searchSessions(query) {
+  const q = String(query || '').trim().toLowerCase()
+  if (!q) return []
+  ensureDirs()
+  const out = []
+  for (const name of fs.readdirSync(sessionsDir())) {
+    if (!name.endsWith('.json')) continue
+    const s = readJson(path.join(sessionsDir(), name), null)
+    if (!s || !s.id) continue
+    let snippet = ''
+    const isTitleHit = String(s.title || '').toLowerCase().includes(q)
+    for (const m of s.messages || []) {
+      const text = String(m.content || '')
+      const at = text.toLowerCase().indexOf(q)
+      if (at < 0) continue
+      snippet = `${at > 40 ? '…' : ''}${text.slice(Math.max(0, at - 40), at + q.length + 60).replace(/\s+/g, ' ')}`
+      break
+    }
+    if (isTitleHit || snippet) out.push({ id: s.id, snippet })
+  }
+  return out
 }
 
 function getSession(id) {
@@ -163,9 +208,17 @@ function removeMemory(id) {
   return list
 }
 
+// The latest interview practice session, so it can be continued after a restart.
+const getInterview = () => readJson(file('interview.json'), null)
+function saveInterview(interview) {
+  ensureDirs()
+  writeJson(file('interview.json'), interview)
+}
+
 module.exports = {
+  getInterview, saveInterview,
   PROVIDER_PRESETS, ensureDirs, dataDir,
   getSettings, setSettings, setKey, getKey, keyStatus,
-  listSessions, getSession, saveSession, deleteSession,
+  listSessions, searchSessions, getSession, saveSession, deleteSession,
   getMemory, addMemory, removeMemory,
 }
